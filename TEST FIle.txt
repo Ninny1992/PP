@@ -1,0 +1,104 @@
+-- ============================================================================
+-- Endpoint CIL — Seed Data (SQL INSERT Statements)
+-- Source: EndpointCIL.API/Infrastructure/Data/DbSeeder.cs
+-- ============================================================================
+
+-- 1. ServerRoles
+INSERT INTO [ServerRoles] ([Name], [Description], [Status], [CreatedAt], [CreatedBy]) VALUES
+('Primary Site Server',      'Central MECM Primary Site Server managing endpoints and child sites',                  0, GETUTCDATE(), 'System'),
+('Management Point',         'Primary point of contact for clients, provides policy and content location',           0, GETUTCDATE(), 'System'),
+('Distribution Point',       'Stores and distributes packages, applications, software updates to clients',          0, GETUTCDATE(), 'System'),
+('Software Update Point',    'Integrates with WSUS to provide software updates to Configuration Manager clients',    0, GETUTCDATE(), 'System'),
+('SQL Server Database',      'Dedicated Microsoft SQL Server instance hosting site database',                        0, GETUTCDATE(), 'System'),
+('Reporting Services Point', 'Integrates with SQL Server Reporting Services (SSRS) to deliver infrastructure reports', 0, GETUTCDATE(), 'System'),
+('Fallback Status Point',    'Helps monitor client installation and identify unmanaged clients',                      0, GETUTCDATE(), 'System'),
+('Cloud Management Gateway', 'Connection point for managing internet-based clients',                                 0, GETUTCDATE(), 'System');
+
+-- 2. IQs (IQ Catalogue)
+INSERT INTO [IQs] ([IqId], [Name], [Title], [Category], [Version], [DocumentReference], [Description], [Status], [CreatedAt], [CreatedBy]) VALUES
+('IQ-001', 'Windows Server Prerequisites',     'Windows Server 2022 Base Hardening & MECM Prerequisites',            'Prerequisites',       '2.4', 'DOC-CIL-PREREQ-001.pdf', 'Installation of IIS, BITS, Remote Differential Compression, .NET Framework 4.8 & 3.5, and WSUS roles.', 0, GETUTCDATE(), 'System'),
+('IQ-002', 'SQL Server Enterprise Installation', 'Microsoft SQL Server 2022 Enterprise Installation & Configuration', 'Database',            '1.8', 'DOC-CIL-SQL-002.pdf',    'SQL Server Database Engine, Collation SQL_Latin1_General_CP1_CI_AS, max memory limits, and TempDB configuration.', 0, GETUTCDATE(), 'System'),
+('IQ-003', 'SQL Reporting Services (SSRS)',    'SQL Server Reporting Services Installation & Service Account Setup',  'Database',            '1.5', 'DOC-CIL-SSRS-003.pdf',   'SSRS web portal, report server database provisioning, SSL certificate binding, and SPN registration.', 0, GETUTCDATE(), 'System'),
+('IQ-004', 'MECM Primary Site Installation',   'Microsoft Endpoint Configuration Manager Primary Site Installation',  'Core Infrastructure', '3.1', 'DOC-CIL-MECM-004.pdf',   'MECM current branch primary site setup, Active Directory Schema extension, System Management container rights.', 0, GETUTCDATE(), 'System'),
+('IQ-005', 'Management Point (MP) Role',       'Management Point Role Installation with HTTPS PKI Binding',           'Site System Roles',   '2.0', 'DOC-CIL-MP-005.pdf',     'MP role enablement, PKI server authentication certificate configuration, and client notification service.', 0, GETUTCDATE(), 'System'),
+('IQ-006', 'Distribution Point (DP) Role',     'Distribution Point Role with PXE Support & BranchCache',              'Site System Roles',   '2.2', 'DOC-CIL-DP-006.pdf',     'DP configuration, Content Library allocation, PXE responder without WDS, and multicast validation.', 0, GETUTCDATE(), 'System'),
+('IQ-007', 'Software Update Point (SUP)',      'Software Update Point Installation & WSUS Integration',               'Software Updates',    '2.1', 'DOC-CIL-SUP-007.pdf',    'SUP role installation, WSUS synchronisation schedule, SUP SSL communication, and catalogue subscription.', 0, GETUTCDATE(), 'System'),
+('IQ-008', '1E Nomad Integration',             '1E Nomad Peer-to-Peer Content Transfer Agent Installation',           'Third Party Tools',   '1.2', 'DOC-CIL-NOMAD-008.pdf',  'Nomad branch server setup, client integration, SSD optimization, and Pre-caching validation.', 0, GETUTCDATE(), 'System');
+
+-- 3. Servers
+-- Status: 0 = Active, 1 = Inactive
+INSERT INTO [Servers] ([Name], [Fqdn], [IpAddress], [OperatingSystem], [OsEdition], [Infrastructure], [Environment], [Status], [Description], [Notes], [CreatedAt], [CreatedBy]) VALUES
+('MECM-PRD-PRI01', 'mecm-prd-pri01.corp.internal', '10.20.10.15', 'Windows Server 2022', 'Datacenter', 'PROD', 'PROD', 0, 'Corporate Primary Site Server managing UK and EMEA regions',                         'Primary site code: P01. High availability standby scheduled for Q1 2027.',            GETUTCDATE(), 'System'),
+('MECM-PRD-SQL01', 'mecm-prd-sql01.corp.internal', '10.20.10.16', 'Windows Server 2022', 'Standard',   'PROD', 'CBD',  0, 'Dedicated Microsoft SQL Server 2022 for MECM Primary Database',                    'Memory capped at 96GB for SQL instance. TempDB placed on dedicated NVMe volume.',      GETUTCDATE(), 'System'),
+('MECM-QA-DP01',   'mecm-qa-dp01.corp.internal',   '10.20.12.30', 'Windows Server 2019', 'Datacenter', 'QA',   'CBI',  0, 'Regional Distribution Point serving QA testing offices and PXE boot services',     'PXE responder active on VLAN 120. Boundary group: UK-NORTH-BG.',                      GETUTCDATE(), 'System'),
+('MECM-TST-PRI01', 'mecm-tst-pri01.corp.internal', '10.30.10.10', 'Windows Server 2025', 'Datacenter', 'TEST', 'CBD',  0, 'Validation environment for MECM technical releases',                               'Site code: T01. Used to validate new MECM baseline updates prior to prod deployment.', GETUTCDATE(), 'System'),
+('MECM-DEV-ALL01', 'mecm-dev-all01.corp.internal', '10.40.10.5',  'Windows Server 2016', 'Standard',   'DEV',  'CBI',  1, 'All-in-one Dev sandbox server for packaging scripts and IQ validation testing',    'OS upgrade to Windows Server 2022 planned before role commissioning.',                GETUTCDATE(), 'System');
+
+-- 4. ServerSpecifications
+INSERT INTO [ServerSpecifications] ([ServerId], [CpuModel], [CpuCores], [CpuSockets], [MemoryGb], [StorageTotalGb], [DiskVolumes])
+SELECT s.[Id], v.[CpuModel], v.[CpuCores], v.[CpuSockets], v.[MemoryGb], v.[StorageTotalGb], v.[DiskVolumes]
+FROM [Servers] s
+JOIN (VALUES
+  ('MECM-PRD-PRI01', 'AMD EPYC 7763 64-Core Processor',      16, 2,  64, 1500, 'C: 100 GB (OS), D: 400 GB (SCCM Data), E: 1000 GB (ContentLib)'),
+  ('MECM-PRD-SQL01', 'AMD EPYC 7763 64-Core Processor',      32, 2, 128, 3000, 'C: 100 GB (OS), S: 1500 GB (SQL Data), L: 500 GB (Logs), T: 500 GB (TempDB), B: 400 GB (Backup)'),
+  ('MECM-QA-DP01',   'Intel Xeon Gold 6338 @ 2.00GHz',        8, 1,  32, 4000, 'C: 100 GB (OS), D: 3900 GB (Distribution Content)'),
+  ('MECM-TST-PRI01', 'Intel Xeon Silver 4314 @ 2.40GHz',      8, 1,  32,  800, 'C: 100 GB (OS), D: 700 GB (MECM & SQL)'),
+  ('MECM-DEV-ALL01', 'Intel Xeon E5-2680 v4 @ 2.40GHz',       8, 2,  32,  500, 'C: 100 GB (OS), D: 400 GB (Data & Cache)')
+) v([ServerName], [CpuModel], [CpuCores], [CpuSockets], [MemoryGb], [StorageTotalGb], [DiskVolumes])
+  ON s.[Name] = v.[ServerName];
+
+-- 5. ServerRoleMappings
+INSERT INTO [ServerRoleMappings] ([ServerId], [ServerRoleId], [AssignedAt])
+SELECT s.[Id], r.[Id], GETUTCDATE()
+FROM (VALUES
+  ('MECM-PRD-PRI01', 'Primary Site Server'),
+  ('MECM-PRD-PRI01', 'Management Point'),
+  ('MECM-PRD-PRI01', 'Software Update Point'),
+  ('MECM-PRD-SQL01', 'SQL Server Database'),
+  ('MECM-PRD-SQL01', 'Reporting Services Point'),
+  ('MECM-QA-DP01',   'Distribution Point'),
+  ('MECM-TST-PRI01', 'Primary Site Server'),
+  ('MECM-TST-PRI01', 'Management Point'),
+  ('MECM-TST-PRI01', 'SQL Server Database')
+) m([ServerName], [RoleName])
+JOIN [Servers] s ON s.[Name] = m.[ServerName]
+JOIN [ServerRoles] r ON r.[Name] = m.[RoleName];
+
+-- 6. ServerIQMappings
+-- Status: 0 = Planned, 1 = InProgress, 2 = Completed, 3 = Failed
+INSERT INTO [ServerIQMappings] ([ServerId], [IQId], [InstallationOrder], [Status], [PlannedDate], [StartDate], [CompletionDate], [AssignedEngineer], [Notes])
+SELECT s.[Id], i.[Id], v.[InstallationOrder], v.[Status],
+       DATEADD(DAY, v.[PlannedOffset], GETUTCDATE()),
+       CASE WHEN v.[StartOffset] IS NOT NULL THEN DATEADD(DAY, v.[StartOffset], GETUTCDATE()) ELSE NULL END,
+       CASE WHEN v.[CompOffset]  IS NOT NULL THEN DATEADD(DAY, v.[CompOffset],  GETUTCDATE()) ELSE NULL END,
+       v.[AssignedEngineer], v.[Notes]
+FROM (VALUES
+  ('MECM-PRD-PRI01', 'IQ-001', 1, 2, -30, -30,  -29,  'James Wright (Senior Infra Eng)', 'Windows roles, BITS, and .NET features installed with zero issues.'),
+  ('MECM-PRD-PRI01', 'IQ-004', 2, 2, -28, -28,  -27,  'James Wright (Senior Infra Eng)', 'Primary site installed connecting to remote SQL instance MECM-PRD-SQL01.'),
+  ('MECM-PRD-PRI01', 'IQ-005', 3, 2, -25, -25,  -24,  'Sarah Jenkins (SCCM Admin)',      'MP configured with PKI cert binding. Client communication verified.'),
+  ('MECM-PRD-PRI01', 'IQ-007', 4, 1,  -5,  -2, NULL,  'Sarah Jenkins (SCCM Admin)',      'SUP synchronization in progress. Initial metadata catalog download underway.'),
+  ('MECM-PRD-PRI01', 'IQ-008', 5, 0,   7, NULL, NULL, 'Alex Rivera (Tools Specialist)',  'Awaiting completion of SUP synchronization before Nomad deployment.'),
+  ('MECM-PRD-SQL01', 'IQ-001', 1, 2, -40, -40,  -39,  'David Chen (DBA Lead)',           'Windows Server baseline and memory locking (LPIM) privilege granted.'),
+  ('MECM-PRD-SQL01', 'IQ-002', 2, 2, -38, -38,  -37,  'David Chen (DBA Lead)',           'SQL 2022 CU14 installed. Max memory capped at 98304MB. Collation verified.'),
+  ('MECM-PRD-SQL01', 'IQ-003', 3, 2, -35, -35,  -34,  'David Chen (DBA Lead)',           'SSRS configured on port 443 with wildcard TLS cert.'),
+  ('MECM-QA-DP01',   'IQ-001', 1, 2, -14, -14,  -13,  'Marcus Taylor (Site Eng)',        'IIS, WDS removal, and firewall rules opened.'),
+  ('MECM-QA-DP01',   'IQ-006', 2, 2, -10, -10,   -9,  'Marcus Taylor (Site Eng)',        'DP role installed, PXE enabled without WDS. 3.2TB content synced.'),
+  ('MECM-QA-DP01',   'IQ-008', 3, 3,  -3,  -3, NULL,  'Alex Rivera (Tools Specialist)',  'Nomad service failed to initialize: License certificate validation error on regional subnet.'),
+  ('MECM-TST-PRI01', 'IQ-001', 1, 2, -20, -20,  -19,  'Sarah Jenkins (SCCM Admin)',      'Test base prerequisites installed.'),
+  ('MECM-TST-PRI01', 'IQ-002', 2, 2, -18, -18,  -17,  'Sarah Jenkins (SCCM Admin)',      'Colocated SQL Server instance setup.'),
+  ('MECM-TST-PRI01', 'IQ-004', 3, 1,  -1,   0, NULL,  'Sarah Jenkins (SCCM Admin)',      'Testing MECM build upgrade workflow.')
+) v([ServerName], [IqId], [InstallationOrder], [Status], [PlannedOffset], [StartOffset], [CompOffset], [AssignedEngineer], [Notes])
+JOIN [Servers] s ON s.[Name] = v.[ServerName]
+JOIN [IQs] i ON i.[IqId] = v.[IqId];
+
+-- 7. AuditLogs
+INSERT INTO [AuditLogs] ([EntityType], [EntityId], [Action], [Notes], [ChangedBy], [ServerId], [ChangedAt])
+SELECT v.[EntityType], s.[Id], v.[Action], v.[Notes], v.[ChangedBy], s.[Id], DATEADD(DAY, v.[DayOffset], GETUTCDATE())
+FROM (VALUES
+  ('Server',            'MECM-PRD-PRI01', 'Created', 'Server ''MECM-PRD-PRI01'' registered in inventory',       'James Wright',  -35),
+  ('Server',            'MECM-PRD-SQL01', 'Created', 'Server ''MECM-PRD-SQL01'' registered in inventory',       'David Chen',    -42),
+  ('ServerIQMapping',   'MECM-QA-DP01',   'Updated', 'Nomad installation marked Failed due to certificate mismatch', 'Alex Rivera', -3),
+  ('ServerRoleMapping', 'MECM-PRD-PRI01', 'Created', 'Assigned role ''Management Point'' to MECM-PRD-PRI01',    'Sarah Jenkins', -25),
+  ('ServerIQMapping',   'MECM-PRD-PRI01', 'Updated', 'IQ-007 Software Update Point status changed to In Progress', 'Sarah Jenkins', -2)
+) v([EntityType], [ServerName], [Action], [Notes], [ChangedBy], [DayOffset])
+JOIN [Servers] s ON s.[Name] = v.[ServerName];
